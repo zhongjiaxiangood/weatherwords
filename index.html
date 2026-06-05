@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Weather Explorer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    /* ── Variables ── */
+    :root {
+      --sky-top: #5bc8f5;
+      --sky-mid: #cdeeff;
+      --sky-bot: #fff8ec;
+      --blue: #1565c0;
+      --blue-light: #42a5f5;
+      --sunny: #ffd600;
+      --sunny-dark: #f9a825;
+      --cloudy: #90a4ae;
+      --rainy: #4fc3f7;
+      --snowy: #bbdefb;
+      --windy: #a5d6a7;
+      --coral: #ff6b6b;
+      --mint: #4ecdc4;
+      --card-r: 24px;
+      --shadow: 0 8px 28px rgba(0,0,0,.13);
+      --shadow-h: 0 18px 48px rgba(0,0,0,.18);
+    }
+
+    /* ── Reset ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Nunito', sans-serif;
+      background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 45%, var(--sky-bot) 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    button { cursor: pointer; border: none; background: none; font-family: inherit; }
+
+    /* ── Floating background clouds ── */
+    .bg-clouds { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+    .bg-cloud {
+      position: absolute;
+      background: rgba(255,255,255,.65);
+      border-radius: 60px;
+    }
+    .bg-cloud::before, .bg-cloud::after {
+      content: '';
+      position: absolute;
+      background: rgba(255,255,255,.65);
+      border-radius: 50%;
+    }
+    .bc1 { width: 160px; height: 50px; top: 6%; left: -180px; animation: driftCloud 28s linear infinite; }
+    .bc1::before { width: 70px; height: 70px; top: -35px; left: 20px; }
+    .bc1::after  { width: 55px; height: 55px; top: -28px; left: 70px; }
+    .bc2 { width: 120px; height: 40px; top: 15%; left: -140px; animation: driftCloud 36s 8s linear infinite; }
+    .bc2::before { width: 55px; height: 55px; top: -28px; left: 15px; }
+    .bc2::after  { width: 45px; height: 45px; top: -22px; left: 55px; }
+    .bc3 { width: 200px; height: 60px; top: 3%; left: -220px; animation: driftCloud 44s 18s linear infinite; }
+    .bc3::before { width: 90px; height: 90px; top: -45px; left: 25px; }
+    .bc3::after  { width: 70px; height: 70px; top: -35px; left: 90px; }
+
+    @keyframes driftCloud {
+      from { transform: translateX(0); }
+      to   { transform: translateX(calc(100vw + 300px)); }
+    }
+
+    /* ── Header ── */
+    header {
+      position: relative; z-index: 10;
+      text-align: center;
+      padding: 44px 20px 8px;
+    }
+    .logo-row { display: flex; align-items: center; justify-content: center; gap: 16px; }
+    .logo-sun {
+      font-size: 52px;
+      animation: spinSun 12s linear infinite;
+      display: inline-block;
+      filter: drop-shadow(0 4px 12px rgba(255,214,0,.5));
+    }
+    @keyframes spinSun { to { transform: rotate(360deg); } }
+
+    h1 {
+      font-family: 'Fredoka One', cursive;
+      font-size: clamp(34px, 6vw, 64px);
+      color: var(--blue);
+      text-shadow: 3px 3px 0 rgba(255,255,255,.8), 6px 6px 0 rgba(100,181,246,.25);
+      letter-spacing: 1px;
+      line-height: 1.1;
+    }
+    .sub {
+      font-size: 17px; font-weight: 700; color: #546e7a;
+      margin-top: 8px; letter-spacing: .3px;
+    }
+
+    /* ── Tabs ── */
+    .tabs {
+      position: relative; z-index: 10;
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;
+      padding: 24px 16px 12px;
+    }
+    .tab-btn {
+      font-family: 'Fredoka One', cursive;
+      font-size: 15px;
+      padding: 13px 22px;
+      border-radius: 50px;
+      background: rgba(255,255,255,.85);
+      color: #546e7a;
+      box-shadow: 0 4px 14px rgba(0,0,0,.1), 0 2px 0 rgba(0,0,0,.12);
+      transition: all .28s cubic-bezier(.34,1.56,.64,1);
+      backdrop-filter: blur(6px);
+    }
+    .tab-btn:hover { transform: translateY(-3px); box-shadow: 0 8px 22px rgba(0,0,0,.14), 0 2px 0 rgba(0,0,0,.12); }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #42a5f5, #1565c0);
+      color: #fff;
+      transform: translateY(-4px);
+      box-shadow: 0 10px 28px rgba(21,101,192,.38), 0 2px 0 rgba(0,0,0,.18);
+    }
+
+    /* ── Main content ── */
+    .main {
+      position: relative; z-index: 5;
+      max-width: 1080px; margin: 0 auto;
+      padding: 10px 20px 80px;
+    }
+    .section { display: none; animation: fadeUp .38s ease; }
+    .section.active { display: block; }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(18px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── Section heading ── */
+    .sec-head { text-align: center; margin-bottom: 28px; }
+    .sec-title {
+      font-family: 'Fredoka One', cursive;
+      font-size: clamp(26px, 4vw, 38px);
+      color: var(--blue); margin-bottom: 6px;
+    }
+    .sec-desc { font-size: 16px; font-weight: 700; color: #78909c; }
+
+    /* ═══════════════════════════════════════
+       PART 1 – Word Cards
+    ═══════════════════════════════════════ */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 22px;
+    }
+    .w-card {
+      border-radius: var(--card-r);
+      padding: 28px 18px 22px;
+      text-align: center;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      transition: all .28s cubic-bezier(.34,1.56,.64,1);
+      position: relative; overflow: hidden;
+      border: 3px solid transparent;
+    }
+    .w-card:hover { transform: translateY(-9px) scale(1.03); box-shadow: var(--shadow-h); }
+    .w-card:active { transform: scale(.96); }
+    .w-card.playing { animation: cardPop .55s ease; }
+    @keyframes cardPop {
+      0%   { transform: scale(1); }
+      45%  { transform: scale(1.1) rotate(-2deg); }
+      70%  { transform: scale(1.06) rotate(1deg); }
+      100% { transform: scale(1); }
+    }
+
+    .wc-sunny  { background: linear-gradient(145deg,#fff9c4,#ffe082); border-color: #ffd600; }
+    .wc-cloudy { background: linear-gradient(145deg,#eceff1,#cfd8dc); border-color: #90a4ae; }
+    .wc-rainy  { background: linear-gradient(145deg,#e3f2fd,#bbdefb); border-color: #64b5f6; }
+    .wc-snowy  { background: linear-gradient(145deg,#f0f8ff,#e3f2fd); border-color: #90caf9; }
+    .wc-windy  { background: linear-gradient(145deg,#e8f5e9,#c8e6c9); border-color: #66bb6a; }
+
+    .card-emoji {
+      font-size: 64px; display: block; line-height: 1; margin-bottom: 12px;
+      filter: drop-shadow(0 4px 8px rgba(0,0,0,.12));
+      transition: transform .3s ease;
+    }
+    .w-card:hover .card-emoji { transform: scale(1.12) rotate(-5deg); }
+    .wc-sunny  .card-emoji { animation: rotateSlow 10s linear infinite; }
+    .wc-windy  .card-emoji { animation: windShake 2.5s ease-in-out infinite; }
+    .wc-rainy  .card-emoji { animation: rainBob 2s ease-in-out infinite; }
+    .wc-snowy  .card-emoji { animation: snowFloat 3s ease-in-out infinite; }
+    .wc-cloudy .card-emoji { animation: cloudDrift 4s ease-in-out infinite; }
+
+    @keyframes rotateSlow { to { transform: rotate(360deg); } }
+    @keyframes windShake {
+      0%,100% { transform: translateX(0) rotate(0deg); }
+      25% { transform: translateX(-6px) rotate(-6deg); }
+      75% { transform: translateX(6px) rotate(6deg); }
+    }
+    @keyframes rainBob {
+      0%,100% { transform: translateY(0); }
+      50% { transform: translateY(-8px); }
+    }
+    @keyframes snowFloat {
+      0%,100% { transform: translateY(0) rotate(0deg); }
+      50% { transform: translateY(-10px) rotate(15deg); }
+    }
+    @keyframes cloudDrift {
+      0%,100% { transform: translateX(0); }
+      50% { transform: translateX(8px); }
+    }
+
+    .word-en {
+      font-family: 'Fredoka One', cursive;
+      font-size: 30px; color: #1a237e; display: block;
+    }
+    .word-zh {
+      font-size: 16px; font-weight: 800; color: #546e7a;
+      display: block; margin-top: 4px;
+    }
+    .word-example {
+      font-size: 12px; color: #90a4ae; margin-top: 8px;
+      font-style: italic; line-height: 1.4;
+    }
+    .speak-hint {
+      display: inline-flex; align-items: center; gap: 5px;
+      margin-top: 10px; font-size: 12px; color: #90a4ae; font-weight: 700;
+    }
+    .speak-dot {
+      width: 6px; height: 6px; background: #90a4ae;
+      border-radius: 50%; animation: dotPulse 1.2s ease-in-out infinite;
+    }
+    .speak-dot:nth-child(2) { animation-delay: .2s; }
+    .speak-dot:nth-child(3) { animation-delay: .4s; }
+    @keyframes dotPulse {
+      0%,100% { transform: scaleY(1); opacity: .5; }
+      50% { transform: scaleY(2.2); opacity: 1; }
+    }
+
+    /* ═══════════════════════════════════════
+       PART 2 – Scenario Quiz
+    ═══════════════════════════════════════ */
+    .quiz-wrap { max-width: 660px; margin: 0 auto; }
+
+    .quiz-progress-row {
+      display: flex; align-items: center; gap: 12px; margin-bottom: 20px;
+    }
+    .q-count { font-family: 'Fredoka One', cursive; font-size: 20px; color: var(--blue); white-space: nowrap; }
+    .prog-bar { flex: 1; height: 14px; background: rgba(255,255,255,.7); border-radius: 50px; overflow: hidden; }
+    .prog-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #42a5f5, #1565c0);
+      border-radius: 50px;
+      transition: width .5s ease;
+    }
+
+    .scene-card {
+      background: white; border-radius: var(--card-r);
+      padding: 28px; box-shadow: var(--shadow); margin-bottom: 20px;
+    }
+    .scene-visual {
+      width: 100%; height: 190px; border-radius: 16px;
+      margin-bottom: 20px; position: relative; overflow: hidden;
+    }
+
+    /* Scene backgrounds */
+    .sv-sunny  { background: linear-gradient(180deg, #87ceeb 0%, #b3e5fc 60%, #c8e6c9 100%); }
+    .sv-cloudy { background: linear-gradient(180deg, #90a4ae 0%, #b0bec5 60%, #cfd8dc 100%); }
+    .sv-rainy  { background: linear-gradient(180deg, #455a64 0%, #546e7a 60%, #607d8b 100%); }
+    .sv-snowy  { background: linear-gradient(180deg, #b3e5fc 0%, #e3f2fd 60%, #f5f5f5 100%); }
+    .sv-windy  { background: linear-gradient(180deg, #eceff1 0%, #f5f5f5 60%, #e8f5e9 100%); }
+
+    /* Scene decorations */
+    .scene-deco { position: absolute; inset: 0; }
+
+    /* Sun in sunny scene */
+    .sd-sun {
+      position: absolute; top: 18px; right: 30px;
+      font-size: 70px; line-height: 1;
+      filter: drop-shadow(0 0 18px rgba(255,214,0,.5));
+      animation: rotateSlow 10s linear infinite;
+    }
+    /* Ground strip */
+    .sd-ground {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      height: 48px; background: #81c784; border-radius: 0 0 16px 16px;
+    }
+    /* Cloud shapes */
+    .sd-cloud {
+      position: absolute;
+      background: rgba(255,255,255,.8);
+      border-radius: 50px;
+    }
+    .sd-cloud::before, .sd-cloud::after {
+      content: ''; position: absolute;
+      background: rgba(255,255,255,.8); border-radius: 50%;
+    }
+    /* Rain stripes */
+    .sd-rain {
+      position: absolute; inset: 0;
+      background: repeating-linear-gradient(
+        175deg,
+        transparent 0px, transparent 6px,
+        rgba(100,181,246,.55) 6px, rgba(100,181,246,.55) 8px
+      );
+      background-size: 100% 40px;
+      animation: rainAnim .45s linear infinite;
+    }
+    @keyframes rainAnim {
+      from { background-position: 0 0; }
+      to   { background-position: 0 40px; }
+    }
+    /* Snowflakes */
+    .sd-flake {
+      position: absolute;
+      font-size: 22px;
+      animation: flakeFall linear infinite;
+      opacity: .85;
+    }
+    @keyframes flakeFall {
+      0%   { transform: translateY(-20px) rotate(0deg); opacity: .9; }
+      100% { transform: translateY(210px) rotate(360deg); opacity: .2; }
+    }
+    /* Wind lines */
+    .sd-wind {
+      position: absolute;
+      height: 4px; border-radius: 4px;
+      background: linear-gradient(90deg, transparent, rgba(100,200,100,.6), transparent);
+      animation: windLine ease-in-out infinite;
+    }
+    @keyframes windLine {
+      0%,100% { transform: scaleX(1) translateX(0); opacity: .7; }
+      50%      { transform: scaleX(1.3) translateX(15px); opacity: .3; }
+    }
+    /* Tree for windy */
+    .sd-tree {
+      position: absolute; bottom: 46px; left: 50px;
+      font-size: 60px; line-height: 1;
+      animation: treeBend 1.8s ease-in-out infinite;
+      transform-origin: bottom center;
+    }
+    @keyframes treeBend {
+      0%,100% { transform: rotate(0deg); }
+      50%      { transform: rotate(12deg); }
+    }
+
+    .quiz-q {
+      font-family: 'Fredoka One', cursive;
+      font-size: 20px; color: #37474f; text-align: center; margin-bottom: 16px;
+    }
+    .quiz-input-row { display: flex; gap: 10px; align-items: stretch; }
+    .quiz-input {
+      flex: 1;
+      font-family: 'Fredoka One', cursive;
+      font-size: 22px; color: #1a237e;
+      padding: 13px 20px; text-align: center;
+      border: 3px solid #b0bec5; border-radius: 50px;
+      outline: none; transition: border-color .2s, background .2s;
+      background: #f8fbff;
+    }
+    .quiz-input:focus { border-color: var(--blue-light); background: #fff; }
+    .quiz-input.correct { border-color: #4caf50; background: #e8f5e9; animation: popCorrect .45s ease; }
+    .quiz-input.wrong   { border-color: #f44336; background: #ffebee; animation: shake .45s ease; }
+    @keyframes popCorrect {
+      0%  { transform: scale(1); }
+      50% { transform: scale(1.06); }
+      100%{ transform: scale(1); }
+    }
+    @keyframes shake {
+      0%,100% { transform: translateX(0); }
+      20%,60% { transform: translateX(-9px); }
+      40%,80% { transform: translateX(9px); }
+    }
+    .quiz-submit {
+      font-family: 'Fredoka One', cursive;
+      font-size: 18px; padding: 13px 26px;
+      border-radius: 50px; color: #fff;
+      background: linear-gradient(135deg, #42a5f5, #1565c0);
+      box-shadow: 0 4px 16px rgba(21,101,192,.3);
+      transition: all .22s;
+    }
+    .quiz-submit:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(21,101,192,.42); }
+
+    .quiz-feedback {
+      text-align: center; font-family: 'Fredoka One', cursive;
+      font-size: 20px; min-height: 34px; margin-top: 12px;
+    }
+    .fb-ok  { color: #388e3c; }
+    .fb-err { color: #d32f2f; }
+
+    .hint-row {
+      text-align: center; margin-top: 8px;
+      font-size: 14px; font-weight: 700; color: #90a4ae;
+    }
+
+    /* Quiz Result */
+    .quiz-result {
+      display: none; text-align: center; padding: 30px 20px;
+      background: white; border-radius: var(--card-r); box-shadow: var(--shadow);
+    }
+    .result-title { font-family: 'Fredoka One', cursive; font-size: 34px; color: var(--blue); margin-bottom: 10px; }
+    .result-score { font-family: 'Fredoka One', cursive; font-size: 56px; color: var(--coral); margin: 10px 0; }
+    .stars-row { display: flex; justify-content: center; gap: 10px; margin: 14px 0 24px; }
+    .star { font-size: 40px; animation: starPop .4s cubic-bezier(.34,1.56,.64,1) backwards; }
+    @keyframes starPop {
+      from { transform: scale(0) rotate(-45deg); opacity: 0; }
+      to   { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    .retry-btn {
+      font-family: 'Fredoka One', cursive; font-size: 20px;
+      padding: 14px 36px; border-radius: 50px; color: #fff;
+      background: linear-gradient(135deg, #ff8a65, #e64a19);
+      box-shadow: 0 6px 20px rgba(230,74,25,.35);
+      transition: all .22s;
+    }
+    .retry-btn:hover { transform: translateY(-3px); box-shadow: 0 10px 28px rgba(230,74,25,.42); }
+
+    /* ═══════════════════════════════════════
+       PART 3 – Sentence Practice
+    ═══════════════════════════════════════ */
+    .sentences-list { display: flex; flex-direction: column; gap: 14px; max-width: 700px; margin: 0 auto; }
+    .sent-card {
+      background: white; border-radius: var(--card-r);
+      padding: 20px 26px; display: flex; align-items: center; gap: 18px;
+      cursor: pointer; box-shadow: var(--shadow);
+      transition: all .28s cubic-bezier(.34,1.56,.64,1);
+      border-left: 6px solid #e0e0e0;
+    }
+    .sent-card:hover { transform: translateX(8px); box-shadow: var(--shadow-h); }
+    .sent-card.playing { animation: cardPop .5s ease; }
+
+    .sc-sunny  { border-left-color: #ffd600; }
+    .sc-cloudy { border-left-color: #90a4ae; }
+    .sc-rainy  { border-left-color: #42a5f5; }
+    .sc-snowy  { border-left-color: #90caf9; }
+    .sc-windy  { border-left-color: #66bb6a; }
+
+    .sent-icon { font-size: 42px; flex-shrink: 0; }
+    .sent-body { flex: 1; }
+    .sent-en {
+      font-family: 'Fredoka One', cursive; font-size: 24px; color: #1a237e;
+    }
+    .sent-zh {
+      font-size: 15px; font-weight: 700; color: #78909c;
+      margin-top: 5px; display: none;
+    }
+    .sent-card.revealed .sent-zh { display: block; animation: fadeUp .3s ease; }
+    .sent-play {
+      font-size: 28px; flex-shrink: 0;
+      filter: drop-shadow(0 2px 4px rgba(21,101,192,.2));
+      transition: transform .2s;
+    }
+    .sent-card:hover .sent-play { transform: scale(1.2) rotate(-10deg); }
+
+    .sent-tip {
+      text-align: center; margin-top: 20px;
+      font-size: 15px; font-weight: 700; color: #90a4ae;
+    }
+
+    /* ═══════════════════════════════════════
+       PART 4 – World Weather Broadcaster
+    ═══════════════════════════════════════ */
+    .broadcast-intro {
+      background: linear-gradient(135deg, #1565c0, #0d47a1);
+      border-radius: var(--card-r); padding: 22px 28px;
+      display: flex; align-items: center; gap: 16px;
+      margin-bottom: 24px; box-shadow: var(--shadow);
+    }
+    .broadcast-mic { font-size: 44px; flex-shrink: 0; animation: micBounce 2s ease-in-out infinite; }
+    @keyframes micBounce {
+      0%,100% { transform: translateY(0); }
+      50%      { transform: translateY(-6px); }
+    }
+    .broadcast-text { color: white; }
+    .broadcast-text strong { font-family: 'Fredoka One', cursive; font-size: 20px; display: block; }
+    .broadcast-text span { font-size: 14px; font-weight: 700; opacity: .85; }
+
+    .cities-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      gap: 18px;
+    }
+    .city-card {
+      background: white; border-radius: var(--card-r);
+      padding: 22px 24px; cursor: pointer; box-shadow: var(--shadow);
+      transition: all .28s cubic-bezier(.34,1.56,.64,1);
+      position: relative; overflow: hidden;
+    }
+    .city-card:hover { transform: translateY(-7px); box-shadow: var(--shadow-h); }
+    .city-card.playing {
+      background: #e3f2fd;
+      box-shadow: 0 0 0 3px var(--blue-light), var(--shadow-h);
+      transform: translateY(-7px) scale(1.02);
+    }
+    .city-top { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+    .city-flag { font-size: 30px; }
+    .city-name { font-family: 'Fredoka One', cursive; font-size: 22px; color: #1a237e; }
+    .city-country { font-size: 13px; font-weight: 700; color: #90a4ae; }
+    .city-mid { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+    .city-weather-icon { font-size: 50px; filter: drop-shadow(0 3px 6px rgba(0,0,0,.12)); }
+    .city-weather-word { font-family: 'Fredoka One', cursive; font-size: 22px; color: #37474f; }
+    .city-sentence { font-size: 14px; font-weight: 700; color: #546e7a; font-style: italic; line-height: 1.5; }
+    .city-play-hint {
+      display: flex; align-items: center; gap: 6px;
+      margin-top: 12px; font-size: 13px; font-weight: 700; color: #90a4ae;
+    }
+    .city-card.playing .city-play-hint { color: var(--blue-light); }
+
+    /* ── Confetti ── */
+    .confetti-dot {
+      position: fixed; pointer-events: none; z-index: 9999;
+      border-radius: 3px;
+      animation: confettiDrop ease-out forwards;
+    }
+    @keyframes confettiDrop {
+      0%   { opacity: 1; transform: translateY(0) rotate(0deg); }
+      100% { opacity: 0; transform: translateY(90vh) rotate(540deg); }
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 540px) {
+      .cards-grid { grid-template-columns: repeat(2, 1fr); }
+      .cities-grid { grid-template-columns: 1fr; }
+      .sent-en { font-size: 20px; }
+      h1 { font-size: 30px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Floating background clouds -->
+<div class="bg-clouds" aria-hidden="true">
+  <div class="bg-cloud bc1"></div>
+  <div class="bg-cloud bc2"></div>
+  <div class="bg-cloud bc3"></div>
+</div>
+
+<!-- Header -->
+<header>
+  <div class="logo-row">
+    <span class="logo-sun" aria-hidden="true">☀️</span>
+    <h1>Weather Explorer</h1>
+    <span class="logo-sun" aria-hidden="true" style="animation-direction:reverse;font-size:38px">⛅</span>
+  </div>
+  <p class="sub">天气英语小探索家 · 为5-8岁小朋友设计</p>
+</header>
+
+<!-- Tab Navigation -->
+<nav class="tabs" role="tablist">
+  <button class="tab-btn active" id="tab-words" onclick="switchTab('words')" role="tab" aria-selected="true">
+    📚 Part 1 · 单词学习
+  </button>
+  <button class="tab-btn" id="tab-quiz" onclick="switchTab('quiz')" role="tab" aria-selected="false">
+    🎯 Part 2 · 情景应用
+  </button>
+  <button class="tab-btn" id="tab-sentences" onclick="switchTab('sentences')" role="tab" aria-selected="false">
+    💬 Part 3 · 句型练习
+  </button>
+  <button class="tab-btn" id="tab-broadcast" onclick="switchTab('broadcast')" role="tab" aria-selected="false">
+    🌍 Part 4 · 天气小主播
+  </button>
+</nav>
+
+<!-- ======================== MAIN ======================== -->
+<main class="main">
+
+  <!-- ─── Part 1: Word Learning ─── -->
+  <section class="section active" id="section-words">
+    <div class="sec-head">
+      <h2 class="sec-title">天气单词学习</h2>
+      <p class="sec-desc">点击卡片，跟我一起读！Click a card to hear the word!</p>
+    </div>
+    <div class="cards-grid" id="wordsGrid"></div>
+  </section>
+
+  <!-- ─── Part 2: Scenario Quiz ─── -->
+  <section class="section" id="section-quiz">
+    <div class="sec-head">
+      <h2 class="sec-title">情景应用练习</h2>
+      <p class="sec-desc">Look at the picture and type the weather word!</p>
+    </div>
+    <div class="quiz-wrap">
+      <!-- Main Quiz -->
+      <div id="quizMain">
+        <div class="quiz-progress-row">
+          <span class="q-count" id="qCount">1 / 5</span>
+          <div class="prog-bar"><div class="prog-fill" id="progFill" style="width:0%"></div></div>
+        </div>
+        <div class="scene-card">
+          <div class="scene-visual" id="sceneVisual"></div>
+          <p class="quiz-q" id="quizQ"></p>
+          <div class="quiz-input-row">
+            <input class="quiz-input" id="quizInput" type="text"
+              placeholder="Type the weather word…" autocomplete="off" autocorrect="off"
+              autocapitalize="none" spellcheck="false" />
+            <button class="quiz-submit" onclick="checkAnswer()">Check!</button>
+          </div>
+          <div class="quiz-feedback" id="quizFeedback"></div>
+          <div class="hint-row" id="quizHint"></div>
+        </div>
+      </div>
+      <!-- Result screen -->
+      <div class="quiz-result" id="quizResult">
+        <p class="result-title" id="resultTitle"></p>
+        <div class="stars-row" id="resultStars"></div>
+        <p class="result-score" id="resultScore"></p>
+        <p style="font-size:17px;font-weight:700;color:#546e7a;margin-bottom:24px" id="resultMsg"></p>
+        <button class="retry-btn" onclick="resetQuiz()">Try Again!</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── Part 3: Sentence Practice ─── -->
+  <section class="section" id="section-sentences">
+    <div class="sec-head">
+      <h2 class="sec-title">句型练习</h2>
+      <p class="sec-desc">点击句子听朗读，再看中文翻译！Click to listen, then see Chinese!</p>
+    </div>
+    <div class="sentences-list" id="sentList"></div>
+    <p class="sent-tip">点击每张卡片 → 听英文 → 显示中文翻译</p>
+  </section>
+
+  <!-- ─── Part 4: World Weather Broadcaster ─── -->
+  <section class="section" id="section-broadcast">
+    <div class="sec-head">
+      <h2 class="sec-title">世界天气小主播</h2>
+      <p class="sec-desc">Be a weather broadcaster! Click a city to hear the forecast!</p>
+    </div>
+    <div class="broadcast-intro">
+      <div class="broadcast-mic">🎙️</div>
+      <div class="broadcast-text">
+        <strong>Good morning, everyone! I am your weather reporter today!</strong>
+        <span>点击城市卡片，听完整天气播报，然后尝试自己跟读！</span>
+      </div>
+    </div>
+    <div class="cities-grid" id="citiesGrid"></div>
+  </section>
+
+</main>
+
+<script>
+  /* ══════════════════════════════════════════════
+     DATA
+  ══════════════════════════════════════════════ */
+  const WEATHER = {
+    sunny:  { zh: '晴天',   emoji: '☀️',  example: "It's sunny today. Let's go to the park!",  exZh: '今天是晴天，我们去公园吧！' },
+    cloudy: { zh: '多云',   emoji: '⛅',  example: "It's cloudy today. Bring your jacket!",    exZh: '今天多云，记得带外套！' },
+    rainy:  { zh: '下雨天', emoji: '🌧️', example: "It's rainy today. Don't forget your umbrella!", exZh: '今天下雨，别忘了带伞！' },
+    snowy:  { zh: '下雪天', emoji: '❄️',  example: "It's snowy today. Let's build a snowman!",  exZh: '今天下雪，我们堆雪人吧！' },
+    windy:  { zh: '有风',   emoji: '💨',  example: "It's windy today. Hold on to your hat!",   exZh: '今天有风，小心你的帽子！' },
+  };
+
+  const QUIZ_SCENES = [
+    { w: 'sunny',  q: "The sun is shining bright today. What is the weather like?",    hint: 's u _ _ _' },
+    { w: 'cloudy', q: "The sky is full of big gray clouds. What is the weather like?", hint: 'c _ _ _ _ _' },
+    { w: 'rainy',  q: "Drip, drop! Water is falling from the sky. What is the weather?", hint: 'r _ _ _ _' },
+    { w: 'snowy',  q: "White snowflakes are falling everywhere! What is the weather?",  hint: 's _ _ _ _' },
+    { w: 'windy',  q: "The trees are bending and leaves are flying! What is the weather?", hint: 'w _ _ _ _' },
+  ];
+
+  const SENTENCES = [
+    { w: 'sunny',  en: "It's sunny today.",  zh: '今天是晴天。' },
+    { w: 'cloudy', en: "It's cloudy today.", zh: '今天是多云天。' },
+    { w: 'rainy',  en: "It's rainy today.",  zh: '今天在下雨。' },
+    { w: 'snowy',  en: "It's snowy today.",  zh: '今天在下雪。' },
+    { w: 'windy',  en: "It's windy today.",  zh: '今天有风。' },
+  ];
+
+  const CITIES = [
+    { name: 'London',   country: 'United Kingdom', flag: '🇬🇧', w: 'rainy',  sentence: "It's rainy in London today. Don't forget your umbrella!" },
+    { name: 'Tokyo',    country: 'Japan',           flag: '🇯🇵', w: 'sunny',  sentence: "It's sunny in Tokyo today. What a beautiful day!" },
+    { name: 'Sydney',   country: 'Australia',       flag: '🇦🇺', w: 'sunny',  sentence: "It's sunny in Sydney today. Perfect for the beach!" },
+    { name: 'New York', country: 'USA',             flag: '🇺🇸', w: 'snowy',  sentence: "It's snowy in New York today. Let's build a snowman!" },
+    { name: 'Paris',    country: 'France',          flag: '🇫🇷', w: 'cloudy', sentence: "It's cloudy in Paris today. Bring your jacket!" },
+    { name: 'Beijing',  country: 'China',           flag: '🇨🇳', w: 'windy',  sentence: "It's windy in Beijing today. Hold on to your hat!" },
+  ];
+
+  /* ══════════════════════════════════════════════
+     SPEECH SYNTHESIS
+  ══════════════════════════════════════════════ */
+  let _voices = [];
+  function loadVoices() { _voices = window.speechSynthesis.getVoices(); }
+  loadVoices();
+  if (typeof speechSynthesis !== 'undefined' && speechSynthesis.onvoiceschanged !== undefined) {
+    speechSynthesis.onvoiceschanged = loadVoices;
+  }
+
+  function getBestVoice(lang) {
+    const prefix = lang.split('-')[0].toLowerCase();
+    const pool = _voices.filter(v => v.lang.toLowerCase().startsWith(prefix));
+    const femaleNames = /female|woman|girl|samantha|victoria|karen|moira|tessa|fiona|alice|susan|kate|zira|linda|jenny/i;
+    return pool.find(v => femaleNames.test(v.name)) || pool[0] || null;
+  }
+
+  function speak(text, lang = 'en-US', rate = 0.82, pitch = 1.1, onEnd = null) {
+    if (!window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang; u.rate = rate; u.pitch = pitch;
+    const v = getBestVoice(lang);
+    if (v) u.voice = v;
+    if (onEnd) u.onend = onEnd;
+    // Small delay for mobile compatibility
+    setTimeout(() => window.speechSynthesis.speak(u), 80);
+  }
+
+  function speakSequence(steps) {
+    if (!steps.length) return;
+    const [text, lang, delay, ...rest] = steps[0];
+    speak(text, lang, 0.82, 1.1, () => {
+      setTimeout(() => speakSequence(steps.slice(1)), delay);
+    });
+  }
+
+  /* ══════════════════════════════════════════════
+     TABS
+  ══════════════════════════════════════════════ */
+  function switchTab(id) {
+    document.querySelectorAll('.tab-btn').forEach(b => {
+      b.classList.toggle('active', b.id === 'tab-' + id);
+      b.setAttribute('aria-selected', b.id === 'tab-' + id);
+    });
+    document.querySelectorAll('.section').forEach(s => {
+      s.classList.toggle('active', s.id === 'section-' + id);
+    });
+    window.speechSynthesis && window.speechSynthesis.cancel();
+  }
+
+  /* ══════════════════════════════════════════════
+     PART 1 – Build word cards
+  ══════════════════════════════════════════════ */
+  function buildWordCards() {
+    const grid = document.getElementById('wordsGrid');
+    Object.keys(WEATHER).forEach(word => {
+      const d = WEATHER[word];
+      const card = document.createElement('div');
+      card.className = `w-card wc-${word}`;
+      card.id = 'wcard-' + word;
+      card.setAttribute('role', 'button');
+      card.setAttribute('tabindex', '0');
+      card.setAttribute('aria-label', word);
+      card.innerHTML = `
+        <span class="card-emoji" aria-hidden="true">${d.emoji}</span>
+        <span class="word-en">${word}</span>
+        <span class="word-zh">${d.zh}</span>
+        <p class="word-example">${d.example}</p>
+        <div class="speak-hint">
+          <div class="speak-dot"></div><div class="speak-dot"></div><div class="speak-dot"></div>
+          Click to listen!
+        </div>
+      `;
+      card.onclick = () => playWord(word);
+      card.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') playWord(word); };
+      grid.appendChild(card);
+    });
+  }
+
+  function playWord(word) {
+    const d = WEATHER[word];
+    const card = document.getElementById('wcard-' + word);
+    card.classList.add('playing');
+    setTimeout(() => card.classList.remove('playing'), 600);
+    speakSequence([
+      [word, 'en-US', 600],
+      [d.zh, 'zh-CN', 500],
+      [d.example, 'en-US', 0],
+    ]);
+  }
+
+  /* ══════════════════════════════════════════════
+     PART 2 – Quiz
+  ══════════════════════════════════════════════ */
+  let qIndex = 0, qScore = 0, wrongAttempt = false;
+
+  function buildSceneVisual(weather) {
+    const v = document.getElementById('sceneVisual');
+    v.className = `scene-visual sv-${weather}`;
+    v.innerHTML = '';
+    const d = document.createElement('div');
+    d.className = 'scene-deco';
+
+    if (weather === 'sunny') {
+      d.innerHTML = `
+        <div class="sd-sun">☀️</div>
+        <div class="sd-cloud" style="width:90px;height:30px;top:30px;left:30px">
+          <div style="position:absolute;width:45px;height:45px;top:-22px;left:8px;background:rgba(255,255,255,.8);border-radius:50%"></div>
+          <div style="position:absolute;width:36px;height:36px;top:-18px;left:38px;background:rgba(255,255,255,.8);border-radius:50%"></div>
+        </div>
+        <div class="sd-ground"></div>
+      `;
+    } else if (weather === 'cloudy') {
+      d.innerHTML = `
+        <div class="sd-cloud" style="width:130px;height:42px;top:25px;left:50px;opacity:1">
+          <div style="position:absolute;width:60px;height:60px;top:-30px;left:15px;background:rgba(220,220,220,1);border-radius:50%"></div>
+          <div style="position:absolute;width:50px;height:50px;top:-25px;left:58px;background:rgba(200,200,200,1);border-radius:50%"></div>
+        </div>
+        <div class="sd-cloud" style="width:100px;height:34px;top:80px;right:40px;opacity:.85">
+          <div style="position:absolute;width:48px;height:48px;top:-24px;left:12px;background:rgba(180,180,180,1);border-radius:50%"></div>
+          <div style="position:absolute;width:38px;height:38px;top:-19px;left:48px;background:rgba(160,160,160,1);border-radius:50%"></div>
+        </div>
+        <div class="sd-ground" style="background:#90a4ae;opacity:.5"></div>
+      `;
+    } else if (weather === 'rainy') {
+      d.innerHTML = `
+        <div class="sd-cloud" style="width:160px;height:50px;top:10px;left:50%;transform:translateX(-50%);background:#546e7a">
+          <div style="position:absolute;width:72px;height:72px;top:-36px;left:18px;background:#546e7a;border-radius:50%"></div>
+          <div style="position:absolute;width:56px;height:56px;top:-28px;left:76px;background:#607d8b;border-radius:50%"></div>
+        </div>
+        <div class="sd-rain"></div>
+        <div class="sd-ground" style="background:#37474f;opacity:.5"></div>
+      `;
+    } else if (weather === 'snowy') {
+      // Snowflakes
+      let flakes = '';
+      const positions = [[20,0],[60,0.8],[85,0.3],[35,1.2],[70,0.5],[10,1.5],[50,0.1]];
+      positions.forEach(([left, delay]) => {
+        flakes += `<div class="sd-flake" style="left:${left}%;top:-20px;animation-duration:${2+delay*0.5}s;animation-delay:${delay}s">❄️</div>`;
+      });
+      d.innerHTML = flakes + `<div class="sd-ground" style="background:#e3f2fd;opacity:.9;border-top:3px solid #bbdefb"></div>`;
+    } else if (weather === 'windy') {
+      let winds = '';
+      [[10,40,220,2],[8,65,180,3],[6,90,240,2.5],[9,30,200,3.5]].forEach(([h,t,w,dur]) => {
+        winds += `<div class="sd-wind" style="height:${h}px;top:${t}px;left:10px;width:${w}px;animation-duration:${dur}s"></div>`;
+      });
+      d.innerHTML = winds + `<div class="sd-tree">🌳</div><div class="sd-ground" style="background:#c8e6c9;opacity:.8"></div>`;
+    }
+
+    v.appendChild(d);
+  }
+
+  function renderQuiz() {
+    if (qIndex >= QUIZ_SCENES.length) { showResult(); return; }
+    const scene = QUIZ_SCENES[qIndex];
+    document.getElementById('qCount').textContent = `${qIndex + 1} / ${QUIZ_SCENES.length}`;
+    document.getElementById('progFill').style.width = `${(qIndex / QUIZ_SCENES.length) * 100}%`;
+    document.getElementById('quizQ').textContent = scene.q;
+    document.getElementById('quizFeedback').textContent = '';
+    document.getElementById('quizFeedback').className = 'quiz-feedback';
+    document.getElementById('quizHint').textContent = '';
+    const inp = document.getElementById('quizInput');
+    inp.value = ''; inp.className = 'quiz-input'; inp.disabled = false;
+    buildSceneVisual(scene.w);
+    wrongAttempt = false;
+    inp.focus();
+  }
+
+  function checkAnswer() {
+    const inp = document.getElementById('quizInput');
+    const ans = inp.value.trim().toLowerCase();
+    if (!ans) return;
+    const correct = QUIZ_SCENES[qIndex].w;
+
+    if (ans === correct) {
+      inp.classList.add('correct'); inp.disabled = true;
+      const fb = document.getElementById('quizFeedback');
+      fb.textContent = wrongAttempt ? 'Correct! Well done!' : 'Excellent! Perfect!';
+      fb.className = 'quiz-feedback fb-ok';
+      qScore += wrongAttempt ? 0 : 1;
+      spawnConfetti();
+      speak(wrongAttempt ? 'Correct! Well done!' : 'Excellent! Perfect!', 'en-US', .85, 1.2);
+      setTimeout(() => { qIndex++; renderQuiz(); }, 2000);
+    } else {
+      inp.classList.add('wrong');
+      const fb = document.getElementById('quizFeedback');
+      fb.textContent = 'Oops! Try again!';
+      fb.className = 'quiz-feedback fb-err';
+      document.getElementById('quizHint').textContent = 'Hint: ' + QUIZ_SCENES[qIndex].hint;
+      wrongAttempt = true;
+      speak('Try again!', 'en-US', .85, 1.2);
+      setTimeout(() => {
+        inp.classList.remove('wrong');
+        fb.textContent = ''; fb.className = 'quiz-feedback';
+        inp.value = ''; inp.disabled = false; inp.focus();
+      }, 1800);
+    }
+  }
+
+  function showResult() {
+    document.getElementById('quizMain').style.display = 'none';
+    const res = document.getElementById('quizResult');
+    res.style.display = 'block';
+    const stars = qScore >= 5 ? 3 : qScore >= 3 ? 2 : 1;
+    const titles = ['Keep Practicing!', 'Good Job!', 'Weather Expert!'];
+    const msgs = [
+      "Don't give up! Practice makes perfect!",
+      "You're getting better! Try again!",
+      "Wow! You know all the weather words!"
+    ];
+    document.getElementById('resultTitle').textContent = titles[stars - 1];
+    document.getElementById('resultScore').textContent = `${qScore} / 5`;
+    document.getElementById('resultMsg').textContent = msgs[stars - 1];
+    let starsHTML = '';
+    for (let i = 0; i < 3; i++) {
+      starsHTML += `<span class="star" style="animation-delay:${i*0.2}s">${i < stars ? '⭐' : '☆'}</span>`;
+    }
+    document.getElementById('resultStars').innerHTML = starsHTML;
+    speak(titles[stars - 1] + '! ' + msgs[stars - 1], 'en-US', .85, 1.2);
+    if (stars === 3) spawnConfetti();
+  }
+
+  function resetQuiz() {
+    qIndex = 0; qScore = 0;
+    document.getElementById('quizMain').style.display = '';
+    document.getElementById('quizResult').style.display = 'none';
+    renderQuiz();
+  }
+
+  /* ══════════════════════════════════════════════
+     PART 3 – Sentences
+  ══════════════════════════════════════════════ */
+  function buildSentences() {
+    const list = document.getElementById('sentList');
+    SENTENCES.forEach((s, i) => {
+      const card = document.createElement('div');
+      card.className = `sent-card sc-${s.w}`;
+      card.id = 'scard-' + i;
+      card.setAttribute('role', 'button'); card.setAttribute('tabindex', '0');
+      card.innerHTML = `
+        <div class="sent-icon" aria-hidden="true">${WEATHER[s.w].emoji}</div>
+        <div class="sent-body">
+          <div class="sent-en">${s.en}</div>
+          <div class="sent-zh">${s.zh}</div>
+        </div>
+        <div class="sent-play" aria-hidden="true">🔊</div>
+      `;
+      card.onclick = () => playSentence(i, s);
+      card.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') playSentence(i, s); };
+      list.appendChild(card);
+    });
+  }
+
+  function playSentence(i, s) {
+    const card = document.getElementById('scard-' + i);
+    card.classList.add('revealed', 'playing');
+    setTimeout(() => card.classList.remove('playing'), 600);
+    speak(s.en, 'en-US', 0.8, 1.1);
+  }
+
+  /* ══════════════════════════════════════════════
+     PART 4 – City Broadcaster
+  ══════════════════════════════════════════════ */
+  function buildCities() {
+    const grid = document.getElementById('citiesGrid');
+    CITIES.forEach((c, i) => {
+      const wData = WEATHER[c.w];
+      const card = document.createElement('div');
+      card.className = 'city-card';
+      card.id = 'city-' + i;
+      card.setAttribute('role', 'button'); card.setAttribute('tabindex', '0');
+      card.innerHTML = `
+        <div class="city-top">
+          <span class="city-flag">${c.flag}</span>
+          <div>
+            <div class="city-name">${c.name}</div>
+            <div class="city-country">${c.country}</div>
+          </div>
+        </div>
+        <div class="city-mid">
+          <span class="city-weather-icon" aria-hidden="true">${wData.emoji}</span>
+          <span class="city-weather-word">${c.w}</span>
+        </div>
+        <p class="city-sentence">"${c.sentence}"</p>
+        <div class="city-play-hint">🔊 Click to hear · 点击收听播报</div>
+      `;
+      card.onclick = () => playCity(i);
+      card.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') playCity(i); };
+      grid.appendChild(card);
+    });
+  }
+
+  function playCity(i) {
+    document.querySelectorAll('.city-card').forEach(c => c.classList.remove('playing'));
+    const card = document.getElementById('city-' + i);
+    card.classList.add('playing');
+    speak(CITIES[i].sentence, 'en-US', 0.85, 1.05, () => {
+      setTimeout(() => card.classList.remove('playing'), 600);
+    });
+  }
+
+  /* ══════════════════════════════════════════════
+     CONFETTI
+  ══════════════════════════════════════════════ */
+  const CONFETTI_COLORS = ['#FFD600','#FF6B6B','#42A5F5','#4CAF50','#E040FB','#FF8A65','#4ECDC4'];
+
+  function spawnConfetti() {
+    for (let i = 0; i < 36; i++) {
+      setTimeout(() => {
+        const el = document.createElement('div');
+        el.className = 'confetti-dot';
+        const size = 8 + Math.random() * 10;
+        el.style.cssText = `
+          left:${10 + Math.random() * 80}vw;
+          top:-14px;
+          width:${size}px; height:${size}px;
+          background:${CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)]};
+          animation-duration:${1.2 + Math.random() * 0.8}s;
+          animation-delay:${Math.random() * 0.4}s;
+          border-radius:${Math.random() > 0.5 ? '50%' : '2px'};
+        `;
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 2400);
+      }, i * 40);
+    }
+  }
+
+  /* ══════════════════════════════════════════════
+     KEYBOARD: Enter in quiz input
+  ══════════════════════════════════════════════ */
+  document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('quizInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') checkAnswer();
+    });
+  });
+
+  /* ══════════════════════════════════════════════
+     INIT
+  ══════════════════════════════════════════════ */
+  buildWordCards();
+  buildSentences();
+  buildCities();
+  renderQuiz();
+</script>
+</body>
+</html>
